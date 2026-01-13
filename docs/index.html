@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agential BDH | Denoising the Platonic Morphospace</title>
+    <meta name="description" content="A novel neural architecture combining Agential Dynamics and Differential Attention for interpretable, robust AI.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f5ff;
+            --neon-magenta: #ff00ff;
+            --neon-purple: #b026ff;
+            --neon-green: #39ff14;
+            --dark-bg: #0a0a0f;
+            --darker-bg: #050508;
+            --card-bg: rgba(15, 15, 25, 0.85);
+            --text-primary: #e0e0e8;
+            --text-muted: #8888aa;
+            --grid-color: rgba(0, 245, 255, 0.03);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--dark-bg);
+            color: var(--text-primary);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* Animated Grid Background */
+        .grid-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(var(--grid-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -2;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+            100% { transform: perspective(500px) rotateX(60deg) translateY(50px); }
+        }
+
+        /* Floating Particles */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .particle {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: var(--neon-cyan);
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: float 15s infinite ease-in-out;
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 0.3; }
+            50% { transform: translateY(-100px) translateX(50px); opacity: 0.8; }
+        }
+
+        /* Header */
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 1.5rem 3rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            background: linear-gradient(180deg, var(--darker-bg) 0%, transparent 100%);
+        }
+
+        .logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 245, 255, 0.5);
+        }
+
+        nav a {
+            color: var(--text-muted);
+            text-decoration: none;
+            margin-left: 2rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        nav a:hover {
+            color: var(--neon-cyan);
+        }
+
+        nav a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--neon-cyan);
+            transition: width 0.3s ease;
+        }
+
+        nav a:hover::after {
+            width: 100%;
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 2rem;
+            position: relative;
+        }
+
+        .hero-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 900;
+            letter-spacing: 0.1em;
+            margin-bottom: 1rem;
+            position: relative;
+        }
+
+        .hero-title .main {
+            display: block;
+            background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-purple) 50%, var(--neon-magenta) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: glitch 5s infinite;
+        }
+
+        @keyframes glitch {
+            0%, 90%, 100% { text-shadow: none; }
+            92% { text-shadow: -2px 0 var(--neon-magenta), 2px 0 var(--neon-cyan); }
+            94% { text-shadow: 2px 0 var(--neon-magenta), -2px 0 var(--neon-cyan); }
+        }
+
+        .hero-subtitle {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: clamp(0.9rem, 2vw, 1.2rem);
+            color: var(--text-muted);
+            max-width: 700px;
+            margin-bottom: 2.5rem;
+            font-weight: 300;
+        }
+
+        .hero-tagline {
+            font-size: 1.1rem;
+            color: var(--neon-cyan);
+            margin-bottom: 3rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+        }
+
+        .cta-group {
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            font-family: 'JetBrains Mono', monospace;
+            padding: 1rem 2.5rem;
+            font-size: 0.95rem;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+            color: var(--dark-bg);
+            border: none;
+            box-shadow: 0 0 30px rgba(0, 245, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 50px rgba(0, 245, 255, 0.5);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--neon-cyan);
+            border: 1px solid var(--neon-cyan);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(0, 245, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.2);
+        }
+
+        /* Scroll Indicator */
+        .scroll-indicator {
+            position: absolute;
+            bottom: 3rem;
+            left: 50%;
+            transform: translateX(-50%);
+            animation: bounce 2s infinite;
+        }
+
+        .scroll-indicator span {
+            display: block;
+            width: 20px;
+            height: 30px;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 20px;
+            position: relative;
+        }
+
+        .scroll-indicator span::before {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 8px;
+            background: var(--neon-cyan);
+            border-radius: 2px;
+            animation: scroll 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(10px); }
+        }
+
+        @keyframes scroll {
+            0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+        }
+
+        /* Section Styles */
+        section {
+            padding: 6rem 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 4rem;
+        }
+
+        .section-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--neon-magenta);
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            margin-bottom: 1rem;
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .section-desc {
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Features Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+        }
+
+        .feature-card {
+            background: var(--card-bg);
+            border: 1px solid rgba(0, 245, 255, 0.1);
+            border-radius: 8px;
+            padding: 2.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.4s ease;
+        }
+
+        .feature-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(0, 245, 255, 0.3);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .feature-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1.5rem;
+            display: block;
+        }
+
+        .feature-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            color: var(--neon-cyan);
+        }
+
+        .feature-desc {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* Three Numbers Section */
+        .numbers-section {
+            background: linear-gradient(180deg, var(--darker-bg) 0%, var(--dark-bg) 100%);
+            padding: 8rem 2rem;
+            position: relative;
+        }
+
+        .numbers-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 3rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 900px) {
+            .numbers-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .number-card {
+            text-align: center;
+            padding: 3rem 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid rgba(176, 38, 255, 0.2);
+            position: relative;
+        }
+
+        .number-symbol {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 4rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .number-card:nth-child(1) .number-symbol { color: var(--neon-cyan); }
+        .number-card:nth-child(2) .number-symbol { color: var(--neon-magenta); }
+        .number-card:nth-child(3) .number-symbol { color: var(--neon-green); }
+
+        .number-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .number-formula {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+        }
+
+        .number-desc {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* Code Block */
+        .code-section {
+            background: var(--darker-bg);
+            padding: 6rem 2rem;
+        }
+
+        .code-block {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 245, 255, 0.2);
+            border-radius: 8px;
+            padding: 2rem;
+            max-width: 800px;
+            margin: 0 auto;
+            overflow-x: auto;
+        }
+
+        .code-block pre {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            color: var(--text-primary);
+        }
+
+        .code-block .comment { color: #6a9955; }
+        .code-block .keyword { color: var(--neon-magenta); }
+        .code-block .string { color: #ce9178; }
+        .code-block .function { color: var(--neon-cyan); }
+        .code-block .number { color: #b5cea8; }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 4rem 2rem;
+            border-top: 1px solid rgba(0, 245, 255, 0.1);
+        }
+
+        footer p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        footer a {
+            color: var(--neon-cyan);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            header {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            nav a {
+                margin-left: 1rem;
+            }
+
+            .hero {
+                padding-top: 8rem;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-bg"></div>
+    <div class="particles" id="particles"></div>
+
+    <header>
+        <div class="logo">AGENTIAL BDH</div>
+        <nav>
+            <a href="#features">Architecture</a>
+            <a href="#numbers">The Three Numbers</a>
+            <a href="WHITEPAPER.md">Whitepaper</a>
+            <a href="https://github.com/mrorigo/agential-bdh">GitHub</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1 class="hero-title">
+                <span class="main">AGENTIAL BDH</span>
+            </h1>
+            <p class="hero-tagline">Denoising the Platonic Morphospace</p>
+            <p class="hero-subtitle">
+                A novel neural architecture combining <strong>Agential Dynamics</strong> and 
+                <strong>Differential Attention</strong> for interpretable, robust, and structurally coherent AI.
+            </p>
+            <div class="cta-group">
+                <a href="https://github.com/mrorigo/agential-bdh" class="btn btn-primary">View on GitHub</a>
+                <a href="WHITEPAPER.md" class="btn btn-secondary">Read Whitepaper</a>
+            </div>
+            <div class="scroll-indicator">
+                <span></span>
+            </div>
+        </section>
+
+        <section id="features">
+            <div class="section-header">
+                <p class="section-label">// Core Architecture</p>
+                <h2 class="section-title">Beyond Black Box AI</h2>
+                <p class="section-desc">
+                    Building models that are not just powerful, but structurally foreseable.
+                </p>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-card">
+                    <span class="feature-icon">🧬</span>
+                    <h3 class="feature-title">Agential Dynamics</h3>
+                    <p class="feature-desc">
+                        Neurons act as active agents navigating a high-dimensional morphospace, 
+                        minimizing local "Stress" to ratchet the system towards structural coherence.
+                        Inspired by biological morphogenesis.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">🎧</span>
+                    <h3 class="feature-title">Differential Attention</h3>
+                    <p class="feature-desc">
+                        Noise-canceling attention mechanism that subtracts common-mode signals. 
+                        Acts as a high-pass filter for semantic information, enabling precision 
+                        Agential Dynamics.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">📊</span>
+                    <h3 class="feature-title">Spectral Diagnostics</h3>
+                    <p class="feature-desc">
+                        Real-time Hessian eigenvalue monitoring. See κ (condition), ε (sharpness), 
+                        and δ (saddle count) directly in TensorBoard. Know your model's true health.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">⚡</span>
+                    <h3 class="feature-title">BDH-GPU Architecture</h3>
+                    <p class="feature-desc">
+                        Low-rank factorization with ReLU non-linearities to approximate massive 
+                        sparse synaptic graphs. Designed for modern GPU hardware.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">🔤</span>
+                    <h3 class="feature-title">Custom Tokenization</h3>
+                    <p class="feature-desc">
+                        Train your own domain-optimized BPE tokenizer or use byte-level encoding. 
+                        Full control over vocabulary size and compression.
+                    </p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">🎯</span>
+                    <h3 class="feature-title">Flat Minima Seeking</h3>
+                    <p class="feature-desc">
+                        The Agential Ratchet naturally seeks broad basins of attraction, 
+                        promoting generalization over memorization. Robust to distribution shift.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section id="numbers" class="numbers-section">
+            <div class="section-header">
+                <p class="section-label">// Spectral Theory</p>
+                <h2 class="section-title">The Three Numbers</h2>
+                <p class="section-desc">
+                    The eigenvalues that predict whether your AI will work or catastrophically fail.
+                </p>
+            </div>
+
+            <div class="numbers-grid">
+                <div class="number-card">
+                    <span class="number-symbol">κ</span>
+                    <h3 class="number-name">Condition Number</h3>
+                    <p class="number-formula">λ<sub>max</sub> / λ<sub>min</sub></p>
+                    <p class="number-desc">
+                        Is your optimizer wasting 90% of compute bouncing off canyon walls? 
+                        High κ = slow, spiraling convergence.
+                    </p>
+                </div>
+
+                <div class="number-card">
+                    <span class="number-symbol">ε</span>
+                    <h3 class="number-name">Sharpness</h3>
+                    <p class="number-formula">|λ|<sub>max</sub></p>
+                    <p class="number-desc">
+                        Did your model learn or just memorize? High ε = knife-edge minimum. 
+                        Tiny distribution shift = catastrophic failure.
+                    </p>
+                </div>
+
+                <div class="number-card">
+                    <span class="number-symbol">δ</span>
+                    <h3 class="number-name">Saddle Count</h3>
+                    <p class="number-formula">Σ 𝟙(λ<sub>i</sub> < 0)</p>
+                    <p class="number-desc">
+                        Gradient says "converged"? You might be stuck on a ridge. 
+                        δ > 0 means saddle point, not minimum.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section class="code-section">
+            <div class="section-header">
+                <p class="section-label">// Quick Start</p>
+                <h2 class="section-title">Get Started in Seconds</h2>
+            </div>
+
+            <div class="code-block">
+                <pre><span class="comment"># Clone and install</span>
+git clone https://github.com/mrorigo/agential-bdh.git
+cd agential-bdh
+uv sync
+
+<span class="comment"># Train a custom tokenizer (optional)</span>
+uv run python train_tokenizer.py
+
+<span class="comment"># Start training with spectral monitoring</span>
+uv run python main.py
+
+<span class="comment"># View live metrics in TensorBoard</span>
+uv run tensorboard --logdir runs/
+
+<span class="comment"># Generate text</span>
+uv run python inference.py --checkpoint checkpoint_step_2500.pt \
+    --tokenizer custom --prompt <span class="string">"The future of AI"</span></pre>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>
+            <strong>Agential BDH</strong> · 
+            <a href="https://github.com/mrorigo/agential-bdh">GitHub</a> · 
+            <a href="WHITEPAPER.md">Whitepaper</a> · 
+            MIT License
+        </p>
+    </footer>
+
+    <script>
+        // Generate floating particles
+        const particlesContainer = document.getElementById('particles');
+        const particleCount = 30;
+
+        for (let i = 0; i < particleCount; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.style.left = Math.random() * 100 + '%';
+            particle.style.top = Math.random() * 100 + '%';
+            particle.style.animationDelay = Math.random() * 15 + 's';
+            particle.style.animationDuration = (10 + Math.random() * 10) + 's';
+            
+            // Random colors
+            const colors = ['#00f5ff', '#ff00ff', '#b026ff', '#39ff14'];
+            particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+            particle.style.boxShadow = `0 0 10px ${particle.style.background}`;
+            
+            particlesContainer.appendChild(particle);
+        }
+
+        // Smooth scroll for nav links
+        document.querySelectorAll('nav a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+
+        // Header background on scroll
+        window.addEventListener('scroll', () => {
+            const header = document.querySelector('header');
+            if (window.scrollY > 100) {
+                header.style.background = 'rgba(5, 5, 8, 0.95)';
+                header.style.backdropFilter = 'blur(10px)';
+            } else {
+                header.style.background = 'linear-gradient(180deg, rgba(5, 5, 8, 1) 0%, transparent 100%)';
+                header.style.backdropFilter = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
