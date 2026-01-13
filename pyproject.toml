@@ -1,0 +1,15 @@
+[project]
+name = "agential-bdh"
+version = "0.1.0"
+description = "Denoising the Platonic Morphospace Through Synergistic Agential Dynamics and Differential Attention"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "datasets>=4.4.2",
+    "numpy>=2.4.1",
+    "scipy>=1.17.0",
+    "tensorboard>=2.20.0",
+    "torch>=2.9.1",
+    "transformers>=4.57.4",
+    "zstandard>=0.25.0",
+]
