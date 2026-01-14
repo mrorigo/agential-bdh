@@ -95,6 +95,14 @@ class AgentialBDH(BDHCore):
         logits, hidden = super().forward(idx, return_hidden=True)
         # Stress: distance from anatomical attractor
         stress = torch.norm(hidden - self.target_setpoint, dim=-1, keepdim=True)
+        
+        # Store metrics for logging (detach to avoid graph retention)
+        self.last_stress_mean = stress.mean().detach()
+        self.last_stress_std = stress.std().detach()
+        self.last_stress_max = stress.max().detach()
+        self.last_hidden_norm = torch.norm(hidden, dim=-1).mean().detach()
+        self.last_setpoint_norm = torch.norm(self.target_setpoint).detach()
+        
         # Allostatic correction
         corrected = logits - (0.01 * stress)
         return (corrected, hidden) if return_hidden else corrected

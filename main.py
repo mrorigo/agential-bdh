@@ -79,8 +79,12 @@ def main():
     val_loader = Dolma3Dataset.get_loader(batch_size=BATCH_SIZE, seq_len=SEQ_LEN, split="train", tokenizer_name=TOKENIZER_MODE)
 
     # Optimizer & Scheduler
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, betas=(0.9, 0.95), weight_decay=1e-1)
-    
+    param_groups = [
+        {'params': [p for n, p in model.named_parameters() if 'target_setpoint' not in n]},
+        {'params': [model.target_setpoint], 'lr': 1e-5}  # 100x slower than main LR
+    ]
+    optimizer = torch.optim.AdamW(param_groups, lr=1e-3, betas=(0.9, 0.95), weight_decay=1e-1)
+
     # TensorBoard
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     writer = SummaryWriter(log_dir=f"runs/bdh_experiment{stamp}")
@@ -135,6 +139,15 @@ def main():
         writer.add_scalar("Training/LR", lr, step)
         if hasattr(model, 'last_sparsity'):
             writer.add_scalar("Network/Sparsity", model.last_sparsity, step)
+        
+        # Agential dynamics metrics
+        if hasattr(model, 'last_stress_mean'):
+            writer.add_scalar("Agential/Stress_Mean", model.last_stress_mean.item(), step)
+            writer.add_scalar("Agential/Stress_Std", model.last_stress_std.item(), step)
+            writer.add_scalar("Agential/Stress_Max", model.last_stress_max.item(), step)
+            writer.add_scalar("Agential/Hidden_Norm", model.last_hidden_norm.item(), step)
+            writer.add_scalar("Agential/Setpoint_Norm", model.last_setpoint_norm.item(), step)
+            
         total_tokens += x.shape[0] * x.shape[1]
 
         pbar.set_description(f"Loss: {avg_loss:.4f} | LR: {lr:.2e} | PPL: {ppl:.2f} | Tokens: {total_tokens:.2e}")
