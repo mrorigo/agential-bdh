@@ -11,6 +11,9 @@ class LinearAttention(nn.Module):
         return attn_map @ V 
 
 # Differential Linear Attention (noise-cancelling Hebbian Dynamics)
+# This variant computes the full attention matrix;
+# Space: O(T²) — impossible for T=100k
+# Time: O(T² × d)
 class DifferentialLinearAttention(nn.Module):
     def __init__(self):
         super().__init__()
@@ -33,10 +36,11 @@ class DifferentialLinearAttention(nn.Module):
 
 # The BDH-GPU Base (Normal BDH)
 class BDHCore(nn.Module):
-    def __init__(self, n=4096, d=256, h=4, L=6, vocab_size=256, use_diff_attn=False):
+    def __init__(self, n=4096, d=256, h=4, L=6, vocab_size=256, max_seq_len=2048, use_diff_attn=False):
         super().__init__()
         self.n, self.d, self.h, self.L = n, d, h, L
         self.wte = nn.Embedding(vocab_size, d)
+        self.wpe = nn.Embedding(max_seq_len, d)  # Learned positional embeddings
         self.encoder = nn.Parameter(torch.randn(n, d) * 0.02)
         self.decoder_x = nn.Parameter(torch.randn(h, d, n // h) * 0.02)
         self.decoder_y = nn.Parameter(torch.randn(h, d, n // h) * 0.02)
@@ -46,14 +50,17 @@ class BDHCore(nn.Module):
 
     def forward(self, idx, return_hidden=False):
         B, T = idx.size()
-        v_ast = self.ln(self.wte(idx).unsqueeze(1)) 
+        # Create position indices
+        pos = torch.arange(0, T, device=idx.device).unsqueeze(0)  # [1, T]
+        # Add token and positional embeddings
+        v_ast = self.ln(self.wte(idx) + self.wpe(pos)).unsqueeze(1) 
         
         sparsity_accum = 0.0
         
         for _ in range(self.L):
-            x = F.relu(v_ast @ self.decoder_x) # Local neuron interaction [9]
+            x = F.relu(v_ast @ self.decoder_x) # Local neuron interaction
             a_ast = self.attn(x, x, v_ast)
-            y = F.relu(self.ln(a_ast) @ self.decoder_y) * x # Sparse activation [10]
+            y = F.relu(self.ln(a_ast) @ self.decoder_y) * x # Sparse activation
             
             # Calculate sparsity: fraction of zeros
             sparsity_accum += (y == 0).float().mean()
@@ -71,7 +78,13 @@ class BDHCoreDiffAttn(BDHCore):
     def __init__(self, n=4096, d=256, h=4, L=6, vocab_size=256):
         super().__init__(n=n, d=d, h=h, L=L, vocab_size=vocab_size, use_diff_attn=True)
 
-
+# Agential BDH
+#
+# The Agential BDH is a variant of the BDH that includes an internal model of the 'correct' state.
+# It uses this model to calculate stress, which is then used to correct the output of the model.
+#
+# The target setpoint is initialized randomly and is updated during training.
+#
 class AgentialBDH(BDHCore):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -80,7 +93,7 @@ class AgentialBDH(BDHCore):
 
     def forward(self, idx, return_hidden=False):
         logits, hidden = super().forward(idx, return_hidden=True)
-        # Stress: distance from anatomical attractor [6, 12]
+        # Stress: distance from anatomical attractor
         stress = torch.norm(hidden - self.target_setpoint, dim=-1, keepdim=True)
         # Allostatic correction
         corrected = logits - (0.01 * stress)

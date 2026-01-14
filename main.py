@@ -1,6 +1,7 @@
 from datetime import datetime
 import torch
 import torch.nn.functional as F
+import torch.nn as nn
 from tqdm import tqdm
 import os
 import math
@@ -10,15 +11,15 @@ from model import AgentialBDHDiffAttn
 from dataset import Dolma3Dataset
 
 # Config
-MODEL_N = 4096
-MODEL_D = 256
+MODEL_N = 8192
+MODEL_D = 384
 MODEL_H = 4
-MODEL_L = 6
-BATCH_SIZE = 16 # Small batch for demo/stability
+MODEL_L = 9
+BATCH_SIZE = 32
 SEQ_LEN = 128
-TOTAL_STEPS = 100001
-VAL_INTERVAL = 500
-SAVE_INTERVAL = 2500
+TOTAL_STEPS = 51001
+VAL_INTERVAL = 1000
+SAVE_INTERVAL = 1000
 
 TOKENIZER_MODE = "custom" # "byte", "gpt2", or "custom"
 
@@ -50,12 +51,23 @@ def main():
     print(f"Tokenizer Mode: {TOKENIZER_MODE} | Vocab Size: {VOCAB_SIZE}")
 
     # Initialize Model
-    model = AgentialBDHDiffAttn(n=MODEL_N, d=MODEL_D, h=MODEL_H, L=MODEL_L, vocab_size=VOCAB_SIZE)
+    model = AgentialBDHDiffAttn(n=MODEL_N, d=MODEL_D, h=MODEL_H, L=MODEL_L, max_seq_len=SEQ_LEN, vocab_size=VOCAB_SIZE)
 
     for step in range(TOTAL_STEPS-1, 0, -SAVE_INTERVAL):
         if os.path.exists(f"checkpoint_step_{step}.pt"):
-            model.load_state_dict(torch.load(f"checkpoint_step_{step}.pt"))
-            print(f"Loaded checkpoint from step {step}")
+            checkpoint = torch.load(f"checkpoint_step_{step}.pt")
+            # Load with strict=False to allow missing keys (e.g., wpe for old checkpoints)
+            missing_keys, unexpected_keys = model.load_state_dict(checkpoint, strict=False)
+            
+            # Initialize any missing positional embeddings with small random values
+            if 'wpe.weight' in missing_keys:
+                print(f"Initializing missing positional embeddings (wpe)")
+                nn.init.normal_(model.wpe.weight, mean=0.0, std=0.02)
+            
+            if missing_keys:
+                print(f"Loaded checkpoint from step {step} (missing keys: {missing_keys})")
+            else:
+                print(f"Loaded checkpoint from step {step}")
             break
 
     model.to(device)
