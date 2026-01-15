@@ -76,6 +76,56 @@ We support multiple "resolutions" of input processing:
 1.  **Byte-Level**: Seeing the raw data of the world (UTF-8 bytes).
 2.  **Custom BPE**: A specialized, domain-optimized vocabulary (16k) trained on the Dolma3 morphospace.
 
+### 5.3 Prototype-Based Goals
+
+The original Agential BDH uses a single, static target setpoint—one "Platonic ideal" for all inputs. But language is contextual: code, poetry, and scientific prose have different structural ideals.
+
+**Prototype-Based Goals** extend the framework with K learned prototype attractors:
+
+$$\text{Goal}(h) = \sum_{k=1}^{K} w_k(h) \cdot g_k$$
+
+Where:
+*   $g_k \in \mathbb{R}^d$ are the **prototype goals** (learned slowly, like anchors)
+*   $w_k(h) = \text{Softmax}(\text{Router}(h) / \tau)$ are the **routing weights** (learned quickly, context-adaptive)
+*   $\tau$ is a learnable **temperature** controlling the sharpness of selection
+
+#### The Routing Mechanism
+
+A small MLP router examines the mean hidden state and produces a distribution over prototypes:
+
+```
+context = mean(hidden, dim=sequence)
+router_logits = MLP(context)
+weights = softmax(router_logits / temperature)
+target = weights @ prototypes
+```
+
+This creates a **Mixture-of-Goals** analogous to Mixture-of-Experts, but operating on *objectives* rather than computation:
+
+| Mixture-of-Experts         | Mixture-of-Goals               |
+| -------------------------- | ------------------------------ |
+| Different processing paths | Different optimization targets |
+| "What to compute"          | "What to become"               |
+| Specialized functions      | Specialized attractors         |
+
+#### Learning Rate Separation
+
+Following the principle that **goals should be more stable than dynamics** (see: homeostatic timescales in biology), we use:
+*   **Prototypes**: 1/100th learning rate (stable attractors)
+*   **Router**: Normal learning rate (fast context adaptation)
+
+#### Diagnostic Metrics
+
+The prototype system produces new observables:
+*   **Routing Entropy**: $H = -\sum_k w_k \log w_k$. High entropy = uniform selection. Low entropy = specialization.
+*   **Prototype Utilization**: Per-prototype average weight. Identifies "dead" prototypes.
+*   **Temperature**: Learned sharpness. Low = hard routing. High = soft blending.
+
 ## 6. Conclusion
 
-Agential BDH is more than just a new architecture; it is a philosophy. It asserts that to build interpretable, safe, and robust AI, we must move away from inert blocks of math and towards **Axiomatic Systems** built from active, self-organizing agents. By creating a system that *wants* to be structured, we solve the crisis of foreseeability not by looking deeper into the black box, but by turning on the light.
+Agential BDH is more than just a new architecture; it is a philosophy. It asserts that to build interpretable, safe, and robust AI, we must move away from inert blocks of math and towards **Axiomatic Systems** built from active, self-organizing agents.
+
+The evolution from single-goal to prototype-based goals represents the natural progression of this philosophy: just as biological systems maintain multiple homeostatic setpoints for different contexts (sleep vs. waking, rest vs. exertion), so too should artificial minds maintain multiple structural ideals for different cognitive modes.
+
+By creating a system that *wants* to be structured—and can dynamically select the *right* structure for each context—we solve the crisis of foreseeability not by looking deeper into the black box, but by turning on the light.
+

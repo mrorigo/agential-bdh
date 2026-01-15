@@ -10,3 +10,4 @@ wheels/
 .venv
 runs
 custom_tokenizer
+checkpoint_*

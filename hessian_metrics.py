@@ -68,7 +68,7 @@ class HessianMetrics:
         
         # Largest magnitude (Epsilon and Kappa numerator)
         # Note: eigsh with 'BE' (Both Ends) computes k eigenvalues, half from each end.
-        evals, _ = eigsh(A, k=n_eigenvalues, which='BE', tol=1e-3)
+        evals, _ = eigsh(A, k=6, which='BE', tol=1e-2)
         
         # Sort eigenvalues
         evals = np.sort(evals)

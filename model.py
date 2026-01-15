@@ -108,5 +108,72 @@ class AgentialBDH(BDHCore):
         return (corrected, hidden) if return_hidden else corrected
 
 class AgentialBDHDiffAttn(AgentialBDH):
-    def __init__(self, n=1024, d=256, h=4, L=6, vocab_size=256):
-        super().__init__(n=n, d=d, h=h, L=L, vocab_size=vocab_size, use_diff_attn=True)
+    def __init__(self, n=1024, d=256, h=4, L=6, max_seq_len=2048, vocab_size=256):
+        super().__init__(n=n, d=d, h=h, L=L, max_seq_len=max_seq_len, vocab_size=vocab_size, use_diff_attn=True)
+
+
+# Agential BDH with Prototype-Based Goals
+#
+# Instead of a single target setpoint, we maintain K prototype goals.
+# A router network selects/blends prototypes based on the hidden state.
+# This allows context-dependent objectives: different inputs → different attractors.
+#
+class AgentialBDHPrototype(BDHCore):
+    def __init__(self, n_prototypes=8, **kwargs):
+        super().__init__(**kwargs)
+        self.n_prototypes = n_prototypes
+        
+        # K prototype goals (attractors in hidden space)
+        # These should be updated SLOWLY (use separate param group with low LR)
+        self.prototypes = nn.Parameter(torch.randn(n_prototypes, self.d) * 0.02)
+        
+        # Router: projects hidden state to prototype weights
+        # This can be updated at normal LR
+        self.router = nn.Sequential(
+            nn.Linear(self.d, self.d // 2),
+            nn.ReLU(),
+            nn.Linear(self.d // 2, n_prototypes)
+        )
+        
+        # Temperature for softmax routing (learnable)
+        self.temperature = nn.Parameter(torch.tensor(1.0))
+    
+    def forward(self, idx, return_hidden=False):
+        logits, hidden = super().forward(idx, return_hidden=True)
+        # hidden: [B, T, d]
+        
+        # Compute context representation (mean over sequence)
+        context = hidden.mean(dim=1)  # [B, d]
+        
+        # Route to prototypes based on context
+        router_logits = self.router(context)  # [B, n_prototypes]
+        prototype_weights = F.softmax(router_logits / self.temperature.clamp(min=0.1), dim=-1)  # [B, n_prototypes]
+        
+        # Blend prototypes to get context-specific goal
+        # target: [B, d] = [B, n_prototypes] @ [n_prototypes, d]
+        target = prototype_weights @ self.prototypes  # [B, d]
+        target = target.unsqueeze(1)  # [B, 1, d] for broadcasting
+        
+        # Stress: distance from context-dependent attractor
+        stress = torch.norm(hidden - target, dim=-1, keepdim=True)  # [B, T, 1]
+        
+        # Store metrics for logging
+        self.last_stress_mean = stress.mean().detach()
+        self.last_stress_std = stress.std().detach()
+        self.last_stress_max = stress.max().detach()
+        self.last_hidden_norm = torch.norm(hidden, dim=-1).mean().detach()
+        self.last_target_norm = torch.norm(target, dim=-1).mean().detach()
+        self.last_prototype_weights = prototype_weights.detach()  # [B, n_prototypes]
+        self.last_prototype_entropy = -(prototype_weights * (prototype_weights + 1e-8).log()).sum(dim=-1).mean().detach()
+        self.last_temperature = self.temperature.detach()
+        
+        # Allostatic correction
+        corrected = logits - (0.01 * stress)
+        return (corrected, hidden) if return_hidden else corrected
+
+
+class AgentialBDHPrototypeDiffAttn(AgentialBDHPrototype):
+    """Prototype-based goals with Differential Attention"""
+    def __init__(self, n=1024, d=256, h=4, L=6, max_seq_len=2048, vocab_size=256, n_prototypes=8):
+        super().__init__(n=n, d=d, h=h, L=L, max_seq_len=max_seq_len, vocab_size=vocab_size, 
+                         use_diff_attn=True, n_prototypes=n_prototypes)

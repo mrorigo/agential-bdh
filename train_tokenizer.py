@@ -3,11 +3,13 @@ from datasets import load_dataset
 from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders, processors
 from transformers import PreTrainedTokenizerFast
 
+MAX_EXAMPLES = 500000
+
 def train_tokenizer():
     print("Loading dataset...")
     # Load streaming dataset
-    dataset = load_dataset("allenai/dolma3_pool", name="default", split="train", streaming=True)
-    
+    dataset = load_dataset("allenai/olmo-mix-1124", name="default", split="train", streaming=True)
+ 
     # Iterator for 200k samples
     def batch_iterator(batch_size=1000):
         batch = []
@@ -18,7 +20,7 @@ def train_tokenizer():
                 yield batch
                 batch = []
             count += 1
-            if count >= 200000:
+            if count >= MAX_EXAMPLES:
                 break
         if batch:
             yield batch

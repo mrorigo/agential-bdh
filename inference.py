@@ -1,17 +1,17 @@
 import torch
 import torch.nn.functional as F
+import torch.nn as nn
 import argparse
 import os
 import sys
 
-from model import AgentialBDHDiffAttn
+from model import AgentialBDHDiffAttn, AgentialBDHPrototypeDiffAttn, AgentialBDHInputConditionedDiffAttn
 
-# Config matching training
 # Config matching training
 MODEL_N = 4096
 MODEL_D = 256
 MODEL_H = 4
-MODEL_L = 6
+MODEL_L = 9
 
 def generate(model, prompt_text, max_new_tokens, device, context_length=128, tokenizer_mode="byte"):
     model.eval()
@@ -80,6 +80,10 @@ def main():
     parser.add_argument("--length", type=int, default=100, help="Number of tokens/bytes to generate")
     parser.add_argument("--context_length", type=int, default=128, help="Max context window length (trained length)")
     parser.add_argument("--tokenizer", type=str, default="byte", choices=["byte", "gpt2", "custom"], help="Tokenizer mode")
+    parser.add_argument("--prototype", action="store_true", help="Use prototype-based goal model")
+    parser.add_argument("--n_prototypes", type=int, default=8, help="Number of prototypes (if --prototype)")
+    parser.add_argument("--inputcond", action="store_true", help="Use input-conditioned goal model")
+    parser.add_argument("--goal_hidden_dim", type=int, default=512, help="Goal network hidden dim (if --inputcond)")
     
     args = parser.parse_args()
     
@@ -101,7 +105,22 @@ def main():
     print(f"Tokenizer: {args.tokenizer} | Vocab Size: {vocab_size}")
     
     # Init model
-    model = AgentialBDHDiffAttn(n=MODEL_N, d=MODEL_D, h=MODEL_H, L=MODEL_L, vocab_size=vocab_size)
+    if args.inputcond:
+        print(f"Using Input-Conditioned model with goal_hidden_dim={args.goal_hidden_dim}")
+        model = AgentialBDHInputConditionedDiffAttn(
+            n=MODEL_N, d=MODEL_D, h=MODEL_H, L=MODEL_L, 
+            max_seq_len=args.context_length, vocab_size=vocab_size,
+            goal_hidden_dim=args.goal_hidden_dim
+        )
+    elif args.prototype:
+        print(f"Using Prototype model with {args.n_prototypes} prototypes")
+        model = AgentialBDHPrototypeDiffAttn(
+            n=MODEL_N, d=MODEL_D, h=MODEL_H, L=MODEL_L, 
+            max_seq_len=args.context_length, vocab_size=vocab_size,
+            n_prototypes=args.n_prototypes
+        )
+    else:
+        model = AgentialBDHDiffAttn(n=MODEL_N, d=MODEL_D, h=MODEL_H, L=MODEL_L, max_seq_len=args.context_length, vocab_size=vocab_size)
     
     # Load checkpoint
     if not os.path.exists(args.checkpoint):
@@ -110,7 +129,12 @@ def main():
         
     print(f"Loading checkpoint: {args.checkpoint}")
     state_dict = torch.load(args.checkpoint, map_location=device)
-    model.load_state_dict(state_dict)
+    missing_keys, unexpected_keys = model.load_state_dict(state_dict, strict=False)
+    
+    # Initialize missing positional embeddings if needed
+    if 'wpe.weight' in missing_keys:
+        print("Note: Old checkpoint without positional embeddings. Initializing wpe with zeros.")
+        nn.init.normal_(model.wpe.weight, mean=0.0, std=0.02)
     model.to(device)
     
     # Generate

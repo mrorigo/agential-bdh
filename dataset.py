@@ -5,7 +5,7 @@ from datasets import load_dataset
 from transformers import AutoTokenizer
 
 class Dolma3Dataset(IterableDataset):
-    def __init__(self, seq_len=1024, split="train", name="default", streaming=True, dataset_name="allenai/dolma3_pool", tokenizer_name="byte"):
+    def __init__(self, seq_len=1024, split="train", name="default", streaming=True, dataset_name="allenai/olmo-mix-1124", tokenizer_name="byte"):
         super().__init__()
         self.seq_len = seq_len
         self.dataset = load_dataset(dataset_name, name=name, split=split, streaming=streaming)
